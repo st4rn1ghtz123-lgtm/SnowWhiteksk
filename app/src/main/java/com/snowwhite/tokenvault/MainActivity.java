@@ -210,6 +210,11 @@ public class MainActivity extends Activity {
                     .url(API + "/users/@me")
                     .header("Authorization", token)
                     .header("User-Agent", UA)
+                    .header("Accept", "*/*")
+                    .header("Accept-Language", "en-US,en;q=0.9")
+                    .header("Origin", "https://discord.com")
+                    .header("Referer", "https://discord.com/channels/@me")
+                    .header("X-Super-Properties", "eyJvcyI6IldpbmRvd3MiLCJicm93c2VyIjoiQ2hyb21lIiwiZGV2aWNlIjoiIiwic3lzdGVtX2xvY2FsZSI6ImVuLVVTIiwiaGFzX2NsaWVudF9tb2RlcyI6ZmFsc2UsImJyb3dzZXJfdXNlcl9hZ2VudCI6Ik1vemlsbGEvNS4wIiwicm93c2VyX3ZlcnNpb24iOiIxMjAuMC4wLjAiLCJvc192ZXJzaW9uIjoiMTAiLCJyZWZlcnJlciI6IiIsInJlZmVycmluZ19kb21haW4iOiIiLCJyZWZlcnJlcl9jdXJyZW50IjoiIiwicmVsZWFzZV9jaGFubmVsIjoic3RhYmxlIiwiY2xpZW50X2J1aWxkX251bWJlciI6MjUwMDAwLCJjbGllbnRfZXZlbnRfc291cmNlIjpudWxsfQ==")
                     .build();
             try (Response resp = client.newCall(req).execute()) {
                 int code = resp.code();
@@ -219,7 +224,7 @@ public class MainActivity extends Activity {
                     if (code == 401) {
                         int dc = -1;
                         try { dc = new JSONObject(body).optInt("code", -1); } catch (Exception ignored) {}
-                        res.username = dc == 40002 || dc == 50035 ? "LOCKED" : "dead";
+                        res.username = "HTTP401 " + dc;
                     } else if (code == 429) res.username = "RATELIMIT";
                     else res.username = "ERR " + code;
                     return res;
