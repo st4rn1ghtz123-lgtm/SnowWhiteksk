@@ -1,14 +1,10 @@
 package com.snowwhite.tokenvault;
 
-import android.content.ClipData;
-import android.content.ClipboardManager;
-import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.Gravity;
-import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -59,29 +55,29 @@ public class MainActivity extends AppCompatActivity {
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(32, 36, 32, 32);
+        root.setPadding(32, 32, 32, 32);
 
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(0, 0, 0, 16);
+        header.setPadding(0, 0, 0, 12);
 
         ImageView icon = new ImageView(this);
         icon.setImageResource(R.drawable.ic_snowflake_fore);
-        icon.setLayoutParams(new LinearLayout.LayoutParams(56, 56));
+        icon.setLayoutParams(new LinearLayout.LayoutParams(52, 52));
 
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
-        titles.setPadding(16, 0, 0, 0);
+        titles.setPadding(14, 0, 0, 0);
 
         TextView title = new TextView(this);
         title.setText("SN TOKEN CHECKER");
         title.setTextColor(Color.parseColor("#0C4A6E"));
-        title.setTextSize(21);
+        title.setTextSize(20);
         title.setTypeface(Typeface.DEFAULT_BOLD);
 
         TextView sub = new TextView(this);
-        sub.setText("Valid • Nitro • Trials");
+        sub.setText("Bulk Valid • Nitro • Trials");
         sub.setTextColor(Color.parseColor("#2196B8"));
         sub.setTextSize(12);
 
@@ -93,14 +89,16 @@ public class MainActivity extends AppCompatActivity {
         root.addView(header);
 
         tokenInput = new EditText(this);
-        tokenInput.setHint("Paste Discord token(s), one per line");
+        tokenInput.setHint("Paste tokens (one per line) — scroll inside box");
         tokenInput.setHintTextColor(Color.parseColor("#64748B"));
         tokenInput.setTextColor(Color.parseColor("#0C4A6E"));
         tokenInput.setBackgroundResource(R.drawable.card_bg);
-        tokenInput.setPadding(24, 20, 24, 20);
+        tokenInput.setPadding(20, 16, 20, 16);
         tokenInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
-        tokenInput.setMinLines(3);
-        tokenInput.setGravity(Gravity.TOP);
+        tokenInput.setGravity(Gravity.TOP | Gravity.START);
+        tokenInput.setVerticalScrollBarEnabled(true);
+        tokenInput.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 2f));
 
         checkBtn = new Button(this);
         checkBtn.setText("Check Tokens");
@@ -111,17 +109,19 @@ public class MainActivity extends AppCompatActivity {
         checkBtn.setBackgroundResource(R.drawable.btn_blue);
         LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        bLp.setMargins(0, 18, 0, 18);
+        bLp.setMargins(0, 12, 0, 12);
         checkBtn.setLayoutParams(bLp);
 
         outputView = new TextView(this);
         outputView.setTextColor(Color.parseColor("#0C4A6E"));
-        outputView.setTextSize(14);
-        outputView.setPadding(20, 18, 20, 18);
+        outputView.setTextSize(13);
+        outputView.setPadding(18, 16, 18, 16);
         outputView.setBackgroundResource(R.drawable.card_bg);
         outputView.setTextIsSelectable(true);
 
         ScrollView scroll = new ScrollView(this);
+        scroll.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 3f));
         scroll.addView(outputView);
 
         root.addView(tokenInput);
@@ -199,9 +199,7 @@ public class MainActivity extends AppCompatActivity {
                 try (Response sr = client.newCall(subReq).execute()) {
                     if (sr.code() == 200 && sr.body() != null) {
                         JSONArray arr = new JSONArray(sr.body().string());
-                        if (arr.length() > 0) {
-                            sub = arr.getJSONObject(0).optString("type", "sub");
-                        }
+                        if (arr.length() > 0) sub = arr.getJSONObject(0).optString("type", "sub");
                     }
                 } catch (Exception ignored) {}
 
