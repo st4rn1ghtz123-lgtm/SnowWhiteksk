@@ -15,7 +15,7 @@ public class SnowView extends View {
         float x, y, r, speed, drift, phase;
     }
 
-    private final Flake[] flakes = new Flake[70];
+    private final Flake[] flakes = new Flake[60];
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Random rnd = new Random();
     private long lastTick = 0;
@@ -43,15 +43,16 @@ public class SnowView extends View {
             f.y = rnd.nextFloat() * 1920f;
             flakes[i] = f;
         }
-        postInvalidateOnAnimation();
     }
 
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
-        for (Flake f : flakes) {
-            f.x = rnd.nextFloat() * Math.max(1, w);
-            f.y = rnd.nextFloat() * Math.max(1, h);
+        if (w > 0 && h > 0) {
+            for (Flake f : flakes) {
+                f.x = rnd.nextFloat() * w;
+                f.y = rnd.nextFloat() * h;
+            }
         }
     }
 
@@ -64,6 +65,7 @@ public class SnowView extends View {
 
         int w = getWidth();
         int h = getHeight();
+        if (w <= 0 || h <= 0) return;
 
         for (Flake f : flakes) {
             f.y += f.speed * dt;

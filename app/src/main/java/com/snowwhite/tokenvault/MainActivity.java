@@ -72,7 +72,7 @@ public class MainActivity extends AppCompatActivity {
         header.setPadding(0, 0, 0, 10);
 
         ImageView icon = new ImageView(this);
-        icon.setImageResource(R.drawable.ic_snowflake_fore_png);
+        icon.setImageResource(R.drawable.ic_snowflake_fore);
         icon.setLayoutParams(new LinearLayout.LayoutParams(48, 48));
 
         LinearLayout titles = new LinearLayout(this);
@@ -169,7 +169,7 @@ public class MainActivity extends AppCompatActivity {
 
         setContentView(frame);
 
-        checkBtn.setOnClickListener(v -> {
+        checkBtn.setOnClickListener(view -> {
             List<String> tokens = extractTokens(tokenInput.getText().toString());
             if (tokens.isEmpty()) {
                 Toast.makeText(this, "No valid token format found", Toast.LENGTH_SHORT).show();
