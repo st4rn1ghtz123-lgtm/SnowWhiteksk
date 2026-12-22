@@ -3,7 +3,9 @@ package com.snowwhite.tokenvault;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Bundle;
+import android.text.Editable;
 import android.text.InputType;
+import android.text.TextWatcher;
 import android.view.Gravity;
 import android.widget.Button;
 import android.widget.EditText;
@@ -19,9 +21,13 @@ import androidx.appcompat.app.AppCompatActivity;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -31,11 +37,14 @@ public class MainActivity extends AppCompatActivity {
 
     private static final String API = "https://discord.com/api/v9";
     private static final String UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+    private static final Pattern TOKEN_PATTERN = Pattern.compile("(?:mfa\\.[A-Za-z0-9_-]{84}|[MN][A-Za-z0-9_-]{23,28}\\.[A-Za-z0-9_-]{6}\\.[A-Za-z0-9_-]{27,40})");
 
     private EditText tokenInput;
+    private TextView countView;
+    private TextView summaryView;
     private TextView outputView;
     private Button checkBtn;
-    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private final ExecutorService executor = Executors.newFixedThreadPool(6);
     private final OkHttpClient client = new OkHttpClient.Builder()
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(10, TimeUnit.SECONDS)
@@ -55,16 +64,16 @@ public class MainActivity extends AppCompatActivity {
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(32, 32, 32, 32);
+        root.setPadding(28, 28, 28, 24);
 
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(0, 0, 0, 12);
+        header.setPadding(0, 0, 0, 10);
 
         ImageView icon = new ImageView(this);
-        icon.setImageResource(R.drawable.ic_snowflake_fore);
-        icon.setLayoutParams(new LinearLayout.LayoutParams(52, 52));
+        icon.setImageResource(R.drawable.ic_snowflake_fore_png);
+        icon.setLayoutParams(new LinearLayout.LayoutParams(48, 48));
 
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
@@ -77,7 +86,7 @@ public class MainActivity extends AppCompatActivity {
         title.setTypeface(Typeface.DEFAULT_BOLD);
 
         TextView sub = new TextView(this);
-        sub.setText("Bulk Valid • Nitro • Trials");
+        sub.setText("Auto-detect • Bulk • Nitro • Trials");
         sub.setTextColor(Color.parseColor("#2196B8"));
         sub.setTextSize(12);
 
@@ -88,20 +97,37 @@ public class MainActivity extends AppCompatActivity {
         header.addView(titles);
         root.addView(header);
 
+        countView = new TextView(this);
+        countView.setText("Tokens detected: 0");
+        countView.setTextColor(Color.parseColor("#0C4A6E"));
+        countView.setTextSize(13);
+        countView.setTypeface(Typeface.DEFAULT_BOLD);
+        countView.setPadding(4, 0, 0, 8);
+        root.addView(countView);
+
         tokenInput = new EditText(this);
-        tokenInput.setHint("Paste tokens (one per line) — scroll inside box");
+        tokenInput.setHint("Paste anything — tokens auto-detected");
         tokenInput.setHintTextColor(Color.parseColor("#64748B"));
         tokenInput.setTextColor(Color.parseColor("#0C4A6E"));
         tokenInput.setBackgroundResource(R.drawable.card_bg);
-        tokenInput.setPadding(20, 16, 20, 16);
+        tokenInput.setPadding(20, 14, 20, 14);
         tokenInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         tokenInput.setGravity(Gravity.TOP | Gravity.START);
         tokenInput.setVerticalScrollBarEnabled(true);
         tokenInput.setLayoutParams(new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 2f));
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1.5f));
+
+        tokenInput.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+            @Override public void afterTextChanged(Editable s) {
+                List<String> list = extractTokens(s.toString());
+                countView.setText("Tokens detected: " + list.size());
+            }
+        });
 
         checkBtn = new Button(this);
-        checkBtn.setText("Check Tokens");
+        checkBtn.setText("Check All Tokens");
         checkBtn.setAllCaps(false);
         checkBtn.setTextColor(Color.WHITE);
         checkBtn.setTextSize(15);
@@ -109,23 +135,32 @@ public class MainActivity extends AppCompatActivity {
         checkBtn.setBackgroundResource(R.drawable.btn_blue);
         LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        bLp.setMargins(0, 12, 0, 12);
+        bLp.setMargins(0, 10, 0, 10);
         checkBtn.setLayoutParams(bLp);
+
+        summaryView = new TextView(this);
+        summaryView.setText("valid: 0  •  invalid: 0  •  nitro: 0  •  trial: 0");
+        summaryView.setTextColor(Color.parseColor("#0C4A6E"));
+        summaryView.setTextSize(12);
+        summaryView.setTypeface(Typeface.DEFAULT_BOLD);
+        summaryView.setPadding(4, 0, 4, 8);
+        root.addView(summaryView);
 
         outputView = new TextView(this);
         outputView.setTextColor(Color.parseColor("#0C4A6E"));
         outputView.setTextSize(13);
-        outputView.setPadding(18, 16, 18, 16);
+        outputView.setPadding(18, 14, 18, 14);
         outputView.setBackgroundResource(R.drawable.card_bg);
         outputView.setTextIsSelectable(true);
 
         ScrollView scroll = new ScrollView(this);
         scroll.setLayoutParams(new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 3f));
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 2.5f));
         scroll.addView(outputView);
 
         root.addView(tokenInput);
         root.addView(checkBtn);
+        root.addView(summaryView);
         root.addView(scroll);
 
         frame.addView(root, new FrameLayout.LayoutParams(
@@ -135,30 +170,89 @@ public class MainActivity extends AppCompatActivity {
         setContentView(frame);
 
         checkBtn.setOnClickListener(v -> {
-            String raw = tokenInput.getText().toString();
-            if (raw.trim().isEmpty()) {
-                Toast.makeText(this, "Paste at least one token", Toast.LENGTH_SHORT).show();
+            List<String> tokens = extractTokens(tokenInput.getText().toString());
+            if (tokens.isEmpty()) {
+                Toast.makeText(this, "No valid token format found", Toast.LENGTH_SHORT).show();
                 return;
             }
             checkBtn.setEnabled(false);
-            outputView.setText("checking...\n");
-            executor.execute(() -> {
-                StringBuilder sb = new StringBuilder();
-                for (String line : raw.split("\n")) {
-                    String tok = line.trim();
-                    if (tok.isEmpty()) continue;
-                    sb.append(checkToken(tok)).append("\n\n");
-                    String cur = sb.toString();
-                    runOnUiThread(() -> outputView.setText(cur));
-                }
-                runOnUiThread(() -> checkBtn.setEnabled(true));
-            });
+            checkBtn.setText("Checking " + tokens.size() + " tokens...");
+            outputView.setText("");
+            summaryView.setText("valid: 0  •  invalid: 0  •  nitro: 0  •  trial: 0");
+
+            final int total = tokens.size();
+            final int[] done = {0};
+            final int[] validCnt = {0};
+            final int[] invalidCnt = {0};
+            final int[] nitroCnt = {0};
+            final int[] trialCnt = {0};
+            final StringBuilder results = new StringBuilder();
+
+            for (int i = 0; i < total; i++) {
+                final int idx = i + 1;
+                final String tok = tokens.get(i);
+                executor.execute(() -> {
+                    TokenResult res = checkToken(tok);
+                    synchronized (results) {
+                        results.append("#").append(idx).append(" ")
+                               .append(res.valid ? "VALID    " : "INVALID  ")
+                               .append(res.username)
+                               .append("\n  Nitro: ").append(res.nitro)
+                               .append("\n  Sub:   ").append(res.sub)
+                               .append("\n  Trial: ").append(res.trial)
+                               .append("\n  Cards: ").append(res.cards)
+                               .append("\n  Token: ").append(res.shortTok)
+                               .append("\n\n");
+
+                        done[0]++;
+                        if (res.valid) {
+                            validCnt[0]++;
+                            if (!res.nitro.equals("none")) nitroCnt[0]++;
+                            if (res.trial.equals("eligible")) trialCnt[0]++;
+                        } else {
+                            invalidCnt[0]++;
+                        }
+
+                        final String outStr = results.toString();
+                        final int d = done[0], v = validCnt[0], inv = invalidCnt[0], n = nitroCnt[0], t = trialCnt[0];
+                        runOnUiThread(() -> {
+                            outputView.setText(outStr);
+                            summaryView.setText("done: " + d + "/" + total + "  •  valid: " + v
+                                    + "  •  invalid: " + inv + "  •  nitro: " + n + "  •  trial: " + t);
+                            if (d >= total) {
+                                checkBtn.setEnabled(true);
+                                checkBtn.setText("Check All Tokens");
+                            }
+                        });
+                    }
+                });
+            }
         });
     }
 
-    private String checkToken(String token) {
-        StringBuilder out = new StringBuilder();
-        String shortTok = token.length() > 16 ? token.substring(0, 12) + "..." : token;
+    private List<String> extractTokens(String raw) {
+        List<String> out = new ArrayList<>();
+        Matcher m = TOKEN_PATTERN.matcher(raw);
+        while (m.find()) {
+            String t = m.group();
+            if (!out.contains(t)) out.add(t);
+        }
+        return out;
+    }
+
+    static class TokenResult {
+        boolean valid;
+        String username = "?";
+        String nitro = "none";
+        String sub = "none";
+        String trial = "no";
+        int cards = 0;
+        String shortTok;
+    }
+
+    private TokenResult checkToken(String token) {
+        TokenResult res = new TokenResult();
+        res.shortTok = token.length() > 16 ? token.substring(0, 12) + "..." : token;
         try {
             Request req = new Request.Builder()
                     .url(API + "/users/@me")
@@ -173,24 +267,27 @@ public class MainActivity extends AppCompatActivity {
                     if (code == 401) {
                         int dc = -1;
                         try { dc = new JSONObject(body).optInt("code", -1); } catch (Exception ignored) {}
-                        out.append("INVALID ").append(shortTok).append(dc == 40002 || dc == 50035 ? " (LOCKED)" : "");
+                        res.valid = false;
+                        res.username = dc == 40002 || dc == 50035 ? "LOCKED" : "dead";
                     } else if (code == 429) {
-                        out.append("RATELIMIT ").append(shortTok);
+                        res.valid = false;
+                        res.username = "RATELIMIT";
                     } else {
-                        out.append("ERROR ").append(code).append(" ").append(shortTok);
+                        res.valid = false;
+                        res.username = "ERR " + code;
                     }
-                    return out.toString();
+                    return res;
                 }
 
+                res.valid = true;
                 JSONObject u = new JSONObject(body);
-                String username = u.optString("username", "?");
+                res.username = u.optString("username", "?");
                 int premium = u.optInt("premium_type", 0);
-                String nitro = premium == 0 ? "none"
+                res.nitro = premium == 0 ? "none"
                         : premium == 1 ? "nitro_classic"
                         : premium == 2 ? "nitro"
                         : premium == 3 ? "nitro_basic" : "unknown";
 
-                String sub = "none";
                 Request subReq = new Request.Builder()
                         .url(API + "/billing/subscriptions")
                         .header("Authorization", token)
@@ -199,11 +296,10 @@ public class MainActivity extends AppCompatActivity {
                 try (Response sr = client.newCall(subReq).execute()) {
                     if (sr.code() == 200 && sr.body() != null) {
                         JSONArray arr = new JSONArray(sr.body().string());
-                        if (arr.length() > 0) sub = arr.getJSONObject(0).optString("type", "sub");
+                        if (arr.length() > 0) res.sub = arr.getJSONObject(0).optString("type", "sub");
                     }
                 } catch (Exception ignored) {}
 
-                int cards = 0;
                 Request payReq = new Request.Builder()
                         .url(API + "/billing/payment-sources")
                         .header("Authorization", token)
@@ -211,11 +307,10 @@ public class MainActivity extends AppCompatActivity {
                         .build();
                 try (Response pr = client.newCall(payReq).execute()) {
                     if (pr.code() == 200 && pr.body() != null) {
-                        cards = new JSONArray(pr.body().string()).length();
+                        res.cards = new JSONArray(pr.body().string()).length();
                     }
                 } catch (Exception ignored) {}
 
-                String trial = "no";
                 Request eligReq = new Request.Builder()
                         .url(API + "/billing/nitro-eligibility")
                         .header("Authorization", token)
@@ -224,20 +319,16 @@ public class MainActivity extends AppCompatActivity {
                 try (Response er = client.newCall(eligReq).execute()) {
                     if (er.code() == 200 && er.body() != null) {
                         String eb = er.body().string();
-                        if (!eb.isEmpty() && !eb.equals("null") && !eb.equals("{}")) trial = "eligible";
+                        if (!eb.isEmpty() && !eb.equals("null") && !eb.equals("{}")) res.trial = "eligible";
                     }
                 } catch (Exception ignored) {}
 
-                out.append("VALID    ").append(username)
-                   .append("\n  Nitro:   ").append(nitro)
-                   .append("\n  Sub:     ").append(sub)
-                   .append("\n  Trial:   ").append(trial)
-                   .append("\n  Cards:   ").append(cards)
-                   .append("\n  Token:   ").append(shortTok);
-                return out.toString();
+                return res;
             }
         } catch (Exception e) {
-            return "ERROR " + e.getClass().getSimpleName() + " " + shortTok;
+            res.valid = false;
+            res.username = "ERR";
+            return res;
         }
     }
 }
