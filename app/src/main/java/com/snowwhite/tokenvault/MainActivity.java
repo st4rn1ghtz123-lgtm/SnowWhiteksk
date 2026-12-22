@@ -214,10 +214,10 @@ public class MainActivity extends AppCompatActivity {
                         }
 
                         final String outStr = results.toString();
-                        final int d = done[0], v = validCnt[0], inv = invalidCnt[0], n = nitroCnt[0], t = trialCnt[0];
+                        final int d = done[0], vc = validCnt[0], inv = invalidCnt[0], n = nitroCnt[0], t = trialCnt[0];
                         runOnUiThread(() -> {
                             outputView.setText(outStr);
-                            summaryView.setText("done: " + d + "/" + total + "  •  valid: " + v
+                            summaryView.setText("done: " + d + "/" + total + "  •  valid: " + vc
                                     + "  •  invalid: " + inv + "  •  nitro: " + n + "  •  trial: " + t);
                             if (d >= total) {
                                 checkBtn.setEnabled(true);
