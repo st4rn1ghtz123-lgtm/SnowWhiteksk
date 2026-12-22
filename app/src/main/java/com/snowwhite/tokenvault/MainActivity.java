@@ -8,8 +8,11 @@ import android.graphics.Typeface;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -46,17 +49,48 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        FrameLayout frame = new FrameLayout(this);
+        frame.setBackgroundResource(R.drawable.bg_gradient);
+
+        SnowView snow = new SnowView(this);
+        frame.addView(snow, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundResource(R.drawable.bg_gradient);
-        root.setPadding(32, 40, 32, 32);
+        root.setPadding(32, 36, 32, 32);
+
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(0, 0, 0, 16);
+
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(R.drawable.ic_snowflake_fore);
+        icon.setLayoutParams(new LinearLayout.LayoutParams(56, 56));
+
+        LinearLayout titles = new LinearLayout(this);
+        titles.setOrientation(LinearLayout.VERTICAL);
+        titles.setPadding(16, 0, 0, 0);
 
         TextView title = new TextView(this);
-        title.setText("SnowWhite Token Checker");
+        title.setText("SN TOKEN CHECKER");
         title.setTextColor(Color.parseColor("#0C4A6E"));
-        title.setTextSize(22);
+        title.setTextSize(21);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setPadding(0, 0, 0, 16);
+
+        TextView sub = new TextView(this);
+        sub.setText("Valid • Nitro • Trials");
+        sub.setTextColor(Color.parseColor("#2196B8"));
+        sub.setTextSize(12);
+
+        titles.addView(title);
+        titles.addView(sub);
+
+        header.addView(icon);
+        header.addView(titles);
+        root.addView(header);
 
         tokenInput = new EditText(this);
         tokenInput.setHint("Paste Discord token(s), one per line");
@@ -77,25 +111,28 @@ public class MainActivity extends AppCompatActivity {
         checkBtn.setBackgroundResource(R.drawable.btn_blue);
         LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        bLp.setMargins(0, 20, 0, 20);
+        bLp.setMargins(0, 18, 0, 18);
         checkBtn.setLayoutParams(bLp);
 
         outputView = new TextView(this);
         outputView.setTextColor(Color.parseColor("#0C4A6E"));
         outputView.setTextSize(14);
-        outputView.setPadding(16, 16, 16, 16);
+        outputView.setPadding(20, 18, 20, 18);
         outputView.setBackgroundResource(R.drawable.card_bg);
         outputView.setTextIsSelectable(true);
 
         ScrollView scroll = new ScrollView(this);
         scroll.addView(outputView);
 
-        root.addView(title);
         root.addView(tokenInput);
         root.addView(checkBtn);
         root.addView(scroll);
 
-        setContentView(root);
+        frame.addView(root, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+
+        setContentView(frame);
 
         checkBtn.setOnClickListener(v -> {
             String raw = tokenInput.getText().toString();
@@ -153,7 +190,6 @@ public class MainActivity extends AppCompatActivity {
                         : premium == 2 ? "nitro"
                         : premium == 3 ? "nitro_basic" : "unknown";
 
-                // subscriptions
                 String sub = "none";
                 Request subReq = new Request.Builder()
                         .url(API + "/billing/subscriptions")
@@ -164,13 +200,11 @@ public class MainActivity extends AppCompatActivity {
                     if (sr.code() == 200 && sr.body() != null) {
                         JSONArray arr = new JSONArray(sr.body().string());
                         if (arr.length() > 0) {
-                            JSONObject s = arr.getJSONObject(0);
-                            sub = s.optString("type", "sub");
+                            sub = arr.getJSONObject(0).optString("type", "sub");
                         }
                     }
                 } catch (Exception ignored) {}
 
-                // payment cards
                 int cards = 0;
                 Request payReq = new Request.Builder()
                         .url(API + "/billing/payment-sources")
@@ -183,7 +217,6 @@ public class MainActivity extends AppCompatActivity {
                     }
                 } catch (Exception ignored) {}
 
-                // trial eligibility
                 String trial = "no";
                 Request eligReq = new Request.Builder()
                         .url(API + "/billing/nitro-eligibility")
