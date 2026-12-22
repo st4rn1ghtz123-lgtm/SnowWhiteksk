@@ -1,0 +1,10 @@
+<resources>
+    <style name="Theme.SnowWhite" parent="Theme.MaterialComponents.Light.NoActionBar">
+        <item name="colorPrimary">#38BDF8</item>
+        <item name="colorPrimaryDark">#0EA5E9</item>
+        <item name="colorAccent">#38BDF8</item>
+        <item name="android:windowBackground">@drawable/bg_gradient</item>
+        <item name="android:statusBarColor">#EAF7FF</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>
