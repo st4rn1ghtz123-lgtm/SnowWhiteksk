@@ -1,1 +1,212 @@
-<PASTE FULL JAVA FROM EARLIER SNOWWHITE MESSAGE>
+package com.snowwhite.tokenvault;
+
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.os.Bundle;
+import android.text.InputType;
+import android.view.Gravity;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.appcompat.app.AppCompatActivity;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
+
+public class MainActivity extends AppCompatActivity {
+
+    private static final String API = "https://discord.com/api/v9";
+    private static final String UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+
+    private EditText tokenInput;
+    private TextView outputView;
+    private Button checkBtn;
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private final OkHttpClient client = new OkHttpClient.Builder()
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(10, TimeUnit.SECONDS)
+            .build();
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundResource(R.drawable.bg_gradient);
+        root.setPadding(32, 40, 32, 32);
+
+        TextView title = new TextView(this);
+        title.setText("SnowWhite Token Checker");
+        title.setTextColor(Color.parseColor("#0C4A6E"));
+        title.setTextSize(22);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setPadding(0, 0, 0, 16);
+
+        tokenInput = new EditText(this);
+        tokenInput.setHint("Paste Discord token(s), one per line");
+        tokenInput.setHintTextColor(Color.parseColor("#64748B"));
+        tokenInput.setTextColor(Color.parseColor("#0C4A6E"));
+        tokenInput.setBackgroundResource(R.drawable.card_bg);
+        tokenInput.setPadding(24, 20, 24, 20);
+        tokenInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        tokenInput.setMinLines(3);
+        tokenInput.setGravity(Gravity.TOP);
+
+        checkBtn = new Button(this);
+        checkBtn.setText("Check Tokens");
+        checkBtn.setAllCaps(false);
+        checkBtn.setTextColor(Color.WHITE);
+        checkBtn.setTextSize(15);
+        checkBtn.setTypeface(Typeface.DEFAULT_BOLD);
+        checkBtn.setBackgroundResource(R.drawable.btn_blue);
+        LinearLayout.LayoutParams bLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        bLp.setMargins(0, 20, 0, 20);
+        checkBtn.setLayoutParams(bLp);
+
+        outputView = new TextView(this);
+        outputView.setTextColor(Color.parseColor("#0C4A6E"));
+        outputView.setTextSize(14);
+        outputView.setPadding(16, 16, 16, 16);
+        outputView.setBackgroundResource(R.drawable.card_bg);
+        outputView.setTextIsSelectable(true);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(outputView);
+
+        root.addView(title);
+        root.addView(tokenInput);
+        root.addView(checkBtn);
+        root.addView(scroll);
+
+        setContentView(root);
+
+        checkBtn.setOnClickListener(v -> {
+            String raw = tokenInput.getText().toString();
+            if (raw.trim().isEmpty()) {
+                Toast.makeText(this, "Paste at least one token", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            checkBtn.setEnabled(false);
+            outputView.setText("checking...\n");
+            executor.execute(() -> {
+                StringBuilder sb = new StringBuilder();
+                for (String line : raw.split("\n")) {
+                    String tok = line.trim();
+                    if (tok.isEmpty()) continue;
+                    sb.append(checkToken(tok)).append("\n\n");
+                    String cur = sb.toString();
+                    runOnUiThread(() -> outputView.setText(cur));
+                }
+                runOnUiThread(() -> checkBtn.setEnabled(true));
+            });
+        });
+    }
+
+    private String checkToken(String token) {
+        StringBuilder out = new StringBuilder();
+        String shortTok = token.length() > 16 ? token.substring(0, 12) + "..." : token;
+        try {
+            Request req = new Request.Builder()
+                    .url(API + "/users/@me")
+                    .header("Authorization", token)
+                    .header("User-Agent", UA)
+                    .build();
+            try (Response resp = client.newCall(req).execute()) {
+                int code = resp.code();
+                String body = resp.body() != null ? resp.body().string() : "";
+
+                if (code != 200) {
+                    if (code == 401) {
+                        int dc = -1;
+                        try { dc = new JSONObject(body).optInt("code", -1); } catch (Exception ignored) {}
+                        out.append("INVALID ").append(shortTok).append(dc == 40002 || dc == 50035 ? " (LOCKED)" : "");
+                    } else if (code == 429) {
+                        out.append("RATELIMIT ").append(shortTok);
+                    } else {
+                        out.append("ERROR ").append(code).append(" ").append(shortTok);
+                    }
+                    return out.toString();
+                }
+
+                JSONObject u = new JSONObject(body);
+                String username = u.optString("username", "?");
+                int premium = u.optInt("premium_type", 0);
+                String nitro = premium == 0 ? "none"
+                        : premium == 1 ? "nitro_classic"
+                        : premium == 2 ? "nitro"
+                        : premium == 3 ? "nitro_basic" : "unknown";
+
+                // subscriptions
+                String sub = "none";
+                Request subReq = new Request.Builder()
+                        .url(API + "/billing/subscriptions")
+                        .header("Authorization", token)
+                        .header("User-Agent", UA)
+                        .build();
+                try (Response sr = client.newCall(subReq).execute()) {
+                    if (sr.code() == 200 && sr.body() != null) {
+                        JSONArray arr = new JSONArray(sr.body().string());
+                        if (arr.length() > 0) {
+                            JSONObject s = arr.getJSONObject(0);
+                            sub = s.optString("type", "sub");
+                        }
+                    }
+                } catch (Exception ignored) {}
+
+                // payment cards
+                int cards = 0;
+                Request payReq = new Request.Builder()
+                        .url(API + "/billing/payment-sources")
+                        .header("Authorization", token)
+                        .header("User-Agent", UA)
+                        .build();
+                try (Response pr = client.newCall(payReq).execute()) {
+                    if (pr.code() == 200 && pr.body() != null) {
+                        cards = new JSONArray(pr.body().string()).length();
+                    }
+                } catch (Exception ignored) {}
+
+                // trial eligibility
+                String trial = "no";
+                Request eligReq = new Request.Builder()
+                        .url(API + "/billing/nitro-eligibility")
+                        .header("Authorization", token)
+                        .header("User-Agent", UA)
+                        .build();
+                try (Response er = client.newCall(eligReq).execute()) {
+                    if (er.code() == 200 && er.body() != null) {
+                        String eb = er.body().string();
+                        if (!eb.isEmpty() && !eb.equals("null") && !eb.equals("{}")) trial = "eligible";
+                    }
+                } catch (Exception ignored) {}
+
+                out.append("VALID    ").append(username)
+                   .append("\n  Nitro:   ").append(nitro)
+                   .append("\n  Sub:     ").append(sub)
+                   .append("\n  Trial:   ").append(trial)
+                   .append("\n  Cards:   ").append(cards)
+                   .append("\n  Token:   ").append(shortTok);
+                return out.toString();
+            }
+        } catch (Exception e) {
+            return "ERROR " + e.getClass().getSimpleName() + " " + shortTok;
+        }
+    }
+}
